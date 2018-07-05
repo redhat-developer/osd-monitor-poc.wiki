@@ -5,7 +5,8 @@ rather than the in-development per-tenant metrics, though the latter use the sam
 
 ## Metrics inflow
 
-Metrics originate from several sources: nodes, pods, remote services.  They are absorbed into numerous local PCP `pmcd` daemons, located close to the data source.  These pmcds do not store or push metrics out on their own initiative.  They simply expose a large number of possible metrics for a remote client on a pull basis.
+Metrics originate from several sources: nodes, pods, remote services.  They are absorbed into numerous local PCP `pmcd` daemons, located close to the data source.  These pmcds do not store or push metrics out on their own initiative.  They simply expose a large number of possible metrics for a remote client on a pull basis by opening a listening tcp port (`44321`).  These ports are for intra-cluster use only; they are neither HTTP nor routed to the public internet.
+If there are multiple pmcds running in the same pod for some reason, they need distinct listening port numbers.
 
 ### Node sources
 
@@ -33,11 +34,26 @@ Sometimes we need to gather data about a remote service like an AWS RDS copy of 
 agent can connect to these and extract their internal statistics.  Due to PCP limitations, only one remote postgresql server can be monitored at a time from a single pmda/pmcd combo, so in OSIO OSD we launch multiple copies of pmcd/pmdaprometheus, one per remote RDS instance.  Each takes its remote server name / authentication info from openshift secrets in environment variables.
 https://github.com/redhat-developer/osd-monitor-poc/tree/master/pcp-postgresql-monitor
 
-## Metrics storage
+## Metrics centralization
 
-PCP
+Recall that the above collection sites just make PCP data available, but don't actively push or store it anywhere.  So we need something to do that.  PCP is flexible in this respect: it can attach to remote pmcds, fetch any requested metrics on any schedule; store values in archives and/or relay live values outward.  Any combination is just a matter of configuration.
 
+### pmcd enumeration
+
+To have a central configuration to govern storage / relay of metrics data, OSIO OSD runs a pod `osd-monitor`, which has a PCP [pmmgr](https://web.elastic.org/~fche/blog4/posts/blog-0661/) daemon at its core.  This daemon is configured to search out and connect to all the nearby pmcd data sources, clump them into a few groups, then apply storage/relay operations to them as a group. The searching is done with a mixture of `kubectl` calls (to locate all pods) and explicit hostnames (to locate pcp pmcds running in different openshift namespaces, so exported as Services with virtual dns names).
+
+https://github.com/redhat-developer/osd-monitor-poc/tree/master/pcp-central-logger , especially the `pmmgr-FOO` subdirectories for per-pmcd-group configuration.
+
+### metrics logging/storage
+
+PCP normally stores historical time series from a given `pmcd` in a given set of [archive files](http://man7.org/linux/man-pages/man5/pcp-archive.5.html).  There is usually one directory per pmcd "hostid" (roughly, host name), containing archives from various time intervals in the past.  `pmmgr` manages aging, subsampling, corruption-management, disk space limitations, etc. of these directories.  They are under an openshift PV/PVC, mounted at `/var/log/pcp`.  This is only about 10GB in size; could be much larger if we wish longer retention or more intense data.  Could be smaller if https://github.com/redhat-developer/osd-monitor-poc/issues/15 is completed.
+
+The set of metrics being collected, and their individual rates, are governed by configuration files for the `pmlogger` sub-daemons, which `pmmgr` starts & stops as appropriate.  The configuration files used in OSIO/OSD are sometimes hardcoded (named `/etc/pcp/pmmgr-FOO/config.pmlogger`), sometimes generated on the fly with `pmlogconf` (https://github.com/redhat-developer/osd-monitor-poc/tree/master/pcp-central-logger/pmmgr-pod/pmlogconf-groups).
 
 ## Metrics outflow
 
-### 
+### raw archive files
+
+### pmwebapi
+
+### zabbix
