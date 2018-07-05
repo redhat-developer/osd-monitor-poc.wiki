@@ -79,3 +79,5 @@ It is desirable to relay some PCP metric to a faraway Zabbix server.  Good idea,
 * The data rate must be moderate, because the transport protocols are inefficient.
 
 One way of configuring these is by adding `pmmgr` configuration lines into `pmmgr-FOO/monitor`, like is done [for the nodes](https://github.com/redhat-developer/osd-monitor-poc/blob/master/pcp-central-logger/pmmgr-node/monitor).  Then `pmmgr` will automatically launch and keep running the `pcp2zabbix` outbound relay processes.  It is also possible to have per-hostid pcp2zabbix configurations.
+
+It is also possible to configure an application pod to self-monitor via a local `pmmgr` and `pcp2zabbix` processes/containers.  There is no obligation to rely on the `pcp-central-logger` service.
