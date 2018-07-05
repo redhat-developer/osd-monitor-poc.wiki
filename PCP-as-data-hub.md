@@ -50,10 +50,32 @@ PCP normally stores historical time series from a given `pmcd` in a given set of
 
 The set of metrics being collected, and their individual rates, are governed by configuration files for the `pmlogger` sub-daemons, which `pmmgr` starts & stops as appropriate.  The configuration files used in OSIO/OSD are sometimes hardcoded (named `/etc/pcp/pmmgr-FOO/config.pmlogger`), sometimes generated on the fly with `pmlogconf` (https://github.com/redhat-developer/osd-monitor-poc/tree/master/pcp-central-logger/pmmgr-pod/pmlogconf-groups).
 
+NB: there are many more metrics available from a `pmcd` than normally logged by a `pmlogger`!
+
 ## Metrics outflow
 
 ### raw archive files
 
+The PCP archive files that store metric time series may be accessible at a <strike>secret hidden</strike> URL, and may be downloaded via `oc rsync` too from the appropriate `osd-monitor` pod.  These files are self-contained, and can be processed by local PCP tools.  If you can get terminal access to the pod, you can run `pminfo` etc. commands straight against the files.
+
 ### pmwebapi
 
+The PCP archive files are also exported to the web via PCP `pmwebd` across a [webapi](https://www.mankier.com/3/PMWEBAPI).  There is an [http proxy frontend](https://github.com/redhat-developer/osd-monitor-poc/tree/master/pcp-webapi-guard) that imposes <strike>secret hidden</strike> authentication, but otherwise passes the data through.
+
+This webapi allows fetching of time series data from the same archive files that `pmmgr`'s `pmlogger`s are writing to, because the same PV/PVC are mounted there.  The main useful webapi protocol here is a '''subset''' of the `graphite` [render webapi](https://graphite.readthedocs.io/en/latest/render_api.html).  The subset currently excludes [analytical functions](https://github.com/performancecopilot/pcp/issues/122) of the time series, sorry about that.  But otherwise, both JSON and PNG formatted time series of any hostname (i.e., pod or node pmmgr-hostid), any metric, any instance of that metric may be generated on demand.  Response time varies from tens of milliseconds (referring to small amounts of recent data) to tens of seconds (referring to long timespans over many servers).
+
+For example, to get fabric8-tenant pod filesystem fullness stats as a web page:
+https://AUTH@osd-monitor-ETC/grafana/index.html#/dashboard/script/multichart.js?from=now-6h&to=now&span12s=12&height=150&target=f8tenant-*.filesys.full.*
+As a JSON time series:
+https://AUTH@osd-monitor-ETC/graphite/render?from=now-6h&until=now&target=f8tenant-*.filesys.full.*&format=json
+As PNG:
+https://AUTH@osd-monitor-ETC/graphite/render?from=now-6h&until=now&target=f8tenant-*.filesys.full.*
+
 ### zabbix
+
+It is desirable to relay some PCP metric to a faraway Zabbix server.  Good idea, but a couple of complications:
+* That zabbix server needs to run a plain "trapper" agent that PCP in OSIO can connect to.  (Configuring this, the zabbix firewall, is outside our scope.)
+* The zabbix server needs to be configured to accept the metrics / hosts PCP's willing to send.  (Configuring this is outside our scope.)  In case the PCP metrics have instances, zabbix needs to be configured with metric 'templates' and pcp2zabbix would run with `--zabbix-lld`.  The OSIO gluster cluster monitoring code demonstrates this usage, but I know of no public link to paste here.
+* The data rate must be moderate, because the transport protocols are inefficient.
+
+One way of configuring these is by adding `pmmgr` configuration lines into `pmmgr-FOO/monitor`, like is done [for the nodes](https://github.com/redhat-developer/osd-monitor-poc/blob/master/pcp-central-logger/pmmgr-node/monitor).  Then `pmmgr` will automatically launch and keep running the `pcp2zabbix` outbound relay processes.
