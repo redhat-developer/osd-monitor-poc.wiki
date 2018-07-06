@@ -28,6 +28,8 @@ PCP can also ingest prometheus-exporter data served by OSD processes.  To do thi
 Then all metrics in those exports will be available to PCP clients.  See e.g.
 https://github.com/fabric8-services/fabric8-jenkins-proxy/blob/365d3cba8e9732a5bc7f965e0ed1c178d4959e3d/scripts/pcp/jenkins-proxy%2Bpmcd.sh
 
+Custom metrics from OSD applications can be exported to PCP this way.  Other alternatives include MMV/Parfait/JSON or even more esoteric pcp pmdas.
+
 ### Remote services
 
 Sometimes we need to gather data about a remote service like an AWS RDS copy of postgresql.  PCP's `pmdapostgresql`
