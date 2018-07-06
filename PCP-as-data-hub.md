@@ -82,4 +82,8 @@ It is desirable to relay some PCP metric to a faraway Zabbix server.  Good idea,
 
 One way of configuring these is by adding `pmmgr` configuration lines into `pmmgr-FOO/monitor`, like is done [for the nodes](https://github.com/redhat-developer/osd-monitor-poc/blob/master/pcp-central-logger/pmmgr-node/monitor).  Then `pmmgr` will automatically launch and keep running the `pcp2zabbix` outbound relay processes.  It is also possible to have per-hostid pcp2zabbix configurations.
 
-It is also possible to configure an application pod to self-monitor via a local `pmmgr` and `pcp2zabbix` processes/containers.  There is no obligation to rely on the `pcp-central-logger` service.
+## Custom outflow
+
+It is also possible to configure an application pod to self-monitor via a local pcp relay processes/containers.  There is no obligation to rely on the `pcp-central-logger` service.
+
+For example, one could include a container with a stripped-down configuration of `pmmgr` (no files in `/etc/pcp/pmmgr` except `/monitor`), to use `pcp2zabbix`, or `pcp2graphite`, or any other pcp-flavoured tool.  Then this copy of `pmmgr` would connect to the local `pmcd` only, and keep running the selected relay or reporting tool(s).
